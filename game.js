@@ -3,6 +3,11 @@ const $=id=>document.getElementById(id), shuffle=a=>{a=[...a];for(let i=a.length
 let config={bank:DEFAULT_WORDS,count:5,revealCount:3};try{Object.assign(config,JSON.parse(localStorage.getItem('claire-settings')||'{}'))}catch{};
 config.revealCount=Math.max(1,Math.min(5,Math.round(Number(config.revealCount)||3)));
 let bonusWords=new Set();
+let score=0, scoreTimer;
+const wordPoints={2:2,3:3,4:4,5:10,6:20};
+function resetScore(){score=0;clearTimeout(scoreTimer);$("scoreValue").textContent="0";$("scoreGain").textContent="";$("scoreGain").classList.remove("earned");}
+function awardPoints(points){score+=points;$("scoreValue").textContent=score.toLocaleString("en-IE");const gain=$("scoreGain");gain.textContent=`+${points} points!`;gain.classList.remove("earned");void gain.offsetWidth;gain.classList.add("earned");clearTimeout(scoreTimer);scoreTimer=setTimeout(()=>{gain.textContent="";gain.classList.remove("earned")},1500);}
+
 let level=0,seen=new Set(),entries=[],cells=new Map(),selected=-1,picked=[],letters=[],drag=false;
 const key=(r,c)=>`${r},${c}`;const coords=(e,i)=>[e.r+(e.d?i:0),e.c+(e.d?0:i)];
 function inventory(es){let max={};for(let e of es){let counts={};for(let l of e.w)counts[l]=(counts[l]||0)+1;for(let l in counts)max[l]=Math.max(max[l]||0,counts[l])}return Object.entries(max).flatMap(([l,n])=>Array(n).fill(l))}
@@ -43,9 +48,9 @@ function check(){
  let word=picked.map(i=>letters[i]).join('');
  if(!word){feedback('Choose some letters first!','try');return;}
  let e=entries.find(e=>e.w===word&&!e.done);
- if(e){e.done=true;selected=-1;seen.add(e.w);let n=entries.findIndex(x=>!x.done);if(n>=0){render();feedback('Maith thú! Word found!','good');}else{render();feedback('🎉 Crossword complete!','good');}}
+ if(e){e.done=true;awardPoints(wordPoints[word.length]||0);selected=-1;seen.add(e.w);let n=entries.findIndex(x=>!x.done);if(n>=0){render();feedback('Maith thú! Word found!','good');}else{render();feedback('🎉 Crossword complete!','good');}}
  else if(entries.some(e=>e.w===word&&e.done)||bonusWords.has(word)){feedback('You already found that word!','try');}
- else if((typeof BONUS_DICTIONARY !== 'undefined' && BONUS_DICTIONARY.has(word))||config.bank.some(w=>w.toUpperCase()===word)){bonusWords.add(word);renderBonus();feedback('⭐ Brilliant! Bonus word: '+word,'good');}
+ else if((typeof BONUS_DICTIONARY !== 'undefined' && BONUS_DICTIONARY.has(word))||config.bank.some(w=>w.toUpperCase()===word)){bonusWords.add(word);awardPoints(5);renderBonus();feedback('⭐ Brilliant! Bonus word: '+word,'good');}
  else {feedback('Not quite. Try another word!','try');}
  picked=[];update();
 }
@@ -60,8 +65,8 @@ $('next').onclick=()=>{if(entries.length&&entries.every(e=>e.done))start()};
 let activeTheme='woodland', playing=false, generalBank=config.bank, customBanks={};
 try{customBanks=JSON.parse(localStorage.getItem('claire-theme-banks')||'{}')}catch{}
 function bankFor(id){return id==='woodland'?generalBank:(customBanks[id]||THEMES[id].words)}
-function home(){playing=false;document.body.dataset.theme='woodland';document.body.classList.add('welcome-mode');$('welcome').hidden=false;document.querySelector('main').hidden=true;$('homeButton').hidden=true;$('themeTitle').hidden=true;}
-function enter(id){activeTheme=id;config.bank=bankFor(id);seen.clear();level=0;playing=true;document.body.dataset.theme=id;document.body.classList.remove('welcome-mode');$('welcome').hidden=true;document.querySelector('main').hidden=false;$('homeButton').hidden=false;$('themeTitle').hidden=false;$('themeTitle').textContent=THEMES[id].title+' • '+THEMES[id].label;start();}
+function home(){$("scoreboard").hidden=true;playing=false;document.body.dataset.theme='woodland';document.body.classList.add('welcome-mode');$('welcome').hidden=false;document.querySelector('main').hidden=true;$('homeButton').hidden=true;$('themeTitle').hidden=true;}
+function enter(id){resetScore();$("scoreboard").hidden=false;activeTheme=id;config.bank=bankFor(id);seen.clear();level=0;playing=true;document.body.dataset.theme=id;document.body.classList.remove('welcome-mode');$('welcome').hidden=true;document.querySelector('main').hidden=false;$('homeButton').hidden=false;$('themeTitle').hidden=false;$('themeTitle').textContent=THEMES[id].title+' • '+THEMES[id].label;start();}
 for(const [id,t] of Object.entries(THEMES)){let b=document.createElement('button');b.className='theme-card';let img=document.createElement('img');img.src='assets/themes/'+id+'-card.jpg';img.alt='';let title=document.createElement('strong');title.textContent=t.title;let sub=document.createElement('span');sub.textContent=t.label;b.append(img,title,sub);b.onclick=()=>enter(id);$('themeCards').append(b)}
 $('homeButton').onclick=home;
 $('settings').onclick=()=>{let id=playing?activeTheme:'woodland';$('editTheme').textContent=THEMES[id].title;$('bank').value=bankFor(id).join('\n');$('count').value=config.count;$('reveal').value=config.revealCount;$('percent').value=config.revealCount;$('error').textContent='';$('teacher').showModal()};

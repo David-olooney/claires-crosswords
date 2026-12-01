@@ -131,3 +131,15 @@ body:not(.welcome-mode) header { padding-inline:clamp(12px,3vw,55px); }
 #homeButton { position:static; flex:none; padding:7px 12px; }
 header .brand { margin-right:auto; }
 @media(max-width:720px){body:not(.welcome-mode) main{max-width:100%}body:not(.welcome-mode)::before{opacity:.35}header{flex-wrap:wrap}}
+
+/* V1.18: session score, in the header without overlapping controls. */
+#scoreboard { position:relative; flex:0 0 auto; display:flex; align-items:center; justify-content:center; gap:12px; min-width:155px; padding:8px 18px; border:2px solid #b9cd91; border-radius:16px; background:#fff7db; color:#155333; box-shadow:0 3px 0 #a6bd82; font-weight:800; }
+#scoreValue { font-size:clamp(24px,4vh,42px); font-variant-numeric:tabular-nums; line-height:1; }
+#scoreGain { position:absolute; bottom:-19px; left:0; right:0; text-align:center; font-size:14px; color:#155333; pointer-events:none; }
+#scoreGain.earned { animation:score-pop .45s ease-out; }
+@keyframes score-pop { from { transform:translateY(5px) scale(.8); opacity:0; } to { transform:translateY(0) scale(1); opacity:1; } }
+@media(prefers-reduced-motion:reduce){#scoreGain.earned{animation:none}}
+body:not(.welcome-mode) header { box-sizing:border-box; }
+body:not(.welcome-mode) header .brand { min-width:0; }
+@media(max-width:1050px){body:not(.welcome-mode) header .brand h1{font-size:clamp(20px,3vw,32px)} #scoreboard{min-width:0;padding:7px 10px;gap:6px}}
+@media(max-width:720px){body:not(.welcome-mode) header{flex-wrap:wrap;justify-content:center}body:not(.welcome-mode) header .brand{flex:1 0 100%;justify-content:center;margin:0}#scoreGain{bottom:-15px;font-size:12px}}
