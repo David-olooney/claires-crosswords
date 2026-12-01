@@ -39,9 +39,45 @@ function revealStartingLetters(es, map, count){
 function start(){entries=generate();if(!entries.length){$('message').textContent='Add some words in teacher settings.';return}level++;selected=-1;bonusWords.clear();renderBonus();$('feedback').textContent='';cells=new Map();entries.forEach((e,n)=>{e.done=false;for(let i=0;i<e.w.length;i++){let k=key(...coords(e,i)),v=cells.get(k)||{l:e.w[i],show:false,ids:[]};v.ids.push(n);cells.set(k,v)}});revealStartingLetters(entries,cells,config.revealCount);letters=shuffle(inventory(entries));buildWheel();picked=[];update();render();$('message').textContent='Find any word, or tap a crossword word for a hint!'}
 function render(){let points=[...cells.keys()].map(k=>k.split(',').map(Number)),rs=points.map(p=>p[0]),cs=points.map(p=>p[1]),minR=Math.min(...rs),maxR=Math.max(...rs),minC=Math.min(...cs),maxC=Math.max(...cs);$('grid').style.setProperty('--cols',maxC-minC+1);$('grid').style.setProperty('--rows',maxR-minR+1);$('grid').style.gridTemplateColumns=`repeat(${maxC-minC+1},minmax(0,var(--tile)))`;$('grid').replaceChildren();for(let r=minR;r<=maxR;r++)for(let c=minC;c<=maxC;c++){let v=cells.get(key(r,c)),b=document.createElement('button');b.className='cell';if(!v){b.classList.add('empty');b.disabled=true}else{let done=v.ids.some(i=>entries[i].done);b.textContent=v.show||done?v.l:'';if(v.show)b.classList.add('filled');if(done)b.classList.add('done');if(v.ids.includes(selected))b.classList.add('active');b.onclick=()=>{let ids=v.ids;let pos=ids.indexOf(selected);selected=ids[(pos+1)%ids.length];render()};b.setAttribute('aria-label',`Crossword square ${r-minR+1}, ${c-minC+1}`)}$('grid').append(b)}$('level').textContent=`Level ${level}`;$('progress').textContent=`⭐ ${entries.filter(e=>e.done).length} of ${entries.length} words found`;updateProgression();}
 function choose(i){selected=i;picked=[];$('prompt').textContent='Find a crossword word';update();render()}
-function buildWheel(){$('wheel').replaceChildren();letters.forEach((l,j)=>{let b=document.createElement('button');b.className='letter';b.textContent=l;b.dataset.i=j;let a=2*Math.PI*j/letters.length-Math.PI/2;b.style.left=`${50+36*Math.cos(a)}%`;b.style.top=`${50+36*Math.sin(a)}%`;b.style.width=b.style.height=`${Math.min(54,220/Math.max(4,letters.length)*1.5)}px`;b.onclick=e=>{if(e.detail===0&&!drag)pick(j)};$('wheel').append(b)});update()}
-function pick(i){if(!picked.includes(i)){$('feedback').textContent='';picked.push(i);update()}}function update(){$('answer').textContent=picked.map(i=>letters[i]).join('')||'• • •';[...$('wheel').children].forEach((b,i)=>b.classList.toggle('used',picked.includes(i)))}
-$('wheel').addEventListener('pointerdown',e=>{if(e.target.dataset.i!==undefined){drag=true;pick(+e.target.dataset.i);e.preventDefault()}});window.addEventListener('pointermove',e=>{if(drag){let b=document.elementFromPoint(e.clientX,e.clientY);if(b?.classList.contains('letter'))pick(+b.dataset.i)}});window.addEventListener('pointerup',()=>{if(drag){drag=false;let word=picked.map(i=>letters[i]).join('');if(entries.some(e=>!e.done&&e.w===word)&&!entries.some(e=>!e.done&&e.w!==word&&e.w.startsWith(word)))check()}});window.addEventListener('pointercancel',()=>drag=false);
+// Keep the same letter buttons when shuffling so CSS can animate their positions.
+let shuffleTimer;
+function positionLetter(b,j){
+ b.dataset.i=j;
+ let a=2*Math.PI*j/letters.length-Math.PI/2;
+ b.style.left=`${50+36*Math.cos(a)}%`;
+ b.style.top=`${50+36*Math.sin(a)}%`;
+}
+function buildWheel(){
+ clearTimeout(shuffleTimer);
+ const wheel=$('wheel');wheel.classList.remove('shuffling');wheel.replaceChildren();
+ letters.forEach((l,j)=>{
+  let b=document.createElement('button');b.type='button';b.className='letter';b.textContent=l;
+  positionLetter(b,j);
+  b.style.width=b.style.height=`${Math.min(54,220/Math.max(4,letters.length)*1.5)}px`;
+  b.onclick=e=>{if(e.detail===0&&!drag)pick(+b.dataset.i)};
+  wheel.append(b);
+ });
+ const control=document.createElement('button');control.type='button';control.id='shuffleLetters';
+ control.setAttribute('aria-label','Shuffle letters');control.title='Shuffle the existing letters';
+ control.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3M17 14l4 4-4 4M3 18h3c2 0 4-3 6-6s4-6 6-6h3M17 2l4 4-4 4"/></svg><span>Shuffle</span>';
+ control.onclick=shuffleWheel;wheel.append(control);update();
+}
+function shuffleWheel(){
+ const wheel=$('wheel'),control=$('shuffleLetters');
+ if(drag||wheel.classList.contains('shuffling')||new Set(letters).size<2)return;
+ const buttons=[...wheel.querySelectorAll('.letter')].sort((a,b)=>+a.dataset.i-+b.dataset.i);
+ let order=shuffle(buttons);
+ // With duplicate letters, a random permutation can look unchanged. Guarantee a visible change.
+ if(order.every((b,i)=>b.textContent===letters[i]))order=[...buttons.slice(1),buttons[0]];
+ picked=[];drag=false;letters=order.map(b=>b.textContent);update();
+ $('feedback').textContent='';
+ wheel.classList.add('shuffling');control.disabled=true;
+ order.forEach((b,i)=>positionLetter(b,i));
+ shuffleTimer=setTimeout(()=>{wheel.classList.remove('shuffling');control.disabled=false;},420);
+}
+function pick(i){if($('wheel').classList.contains('shuffling'))return;if(!picked.includes(i)){$('feedback').textContent='';picked.push(i);update()}}
+function update(){$('answer').textContent=picked.map(i=>letters[i]).join('')||'• • •';$('wheel').querySelectorAll('.letter').forEach(b=>b.classList.toggle('used',picked.includes(+b.dataset.i)))}
+$('wheel').addEventListener('pointerdown',e=>{if(e.target.dataset.i!==undefined&&!$('wheel').classList.contains('shuffling')){drag=true;pick(+e.target.dataset.i);e.preventDefault()}});window.addEventListener('pointermove',e=>{if(drag){let b=document.elementFromPoint(e.clientX,e.clientY);if(b?.classList.contains('letter'))pick(+b.dataset.i)}});window.addEventListener('pointerup',()=>{if(drag){drag=false;let word=picked.map(i=>letters[i]).join('');if(entries.some(e=>!e.done&&e.w===word)&&!entries.some(e=>!e.done&&e.w!==word&&e.w.startsWith(word)))check()}});window.addEventListener('pointercancel',()=>drag=false);
 function renderBonus(){ $('bonus').textContent=`🎁 Bonus words: ${bonusWords.size}`; $('bonusList').textContent=[...bonusWords].sort().join(' • ')||'No bonus words yet. Keep exploring!'; }
 function feedback(message,kind){$('feedback').textContent=message;$('feedback').dataset.kind=kind;}
 function check(){
